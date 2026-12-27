@@ -1,0 +1,80 @@
+# ============================================================
+# 生成「未签名 IPA」供手机端签名工具（全能签 / 轻松签 / 巨魔 / AltStore 等）重签
+# 不需要 Apple 开发者账号、不需要任何 Secrets、不需要 Mac
+#
+# 原理：iOS 应用必须先由 Apple 的 macOS 工具链编译成 arm64 Mach-O 可执行文件，
+# 才能打包成 .ipa。编译本身不需要付费账号；只有「签名」才需要证书。
+# 因此本工作流只编译、不签名，产出标准 IPA 结构，交给手机上的签名工具重签后安装。
+#
+# 使用：把本工程文件夹整个推送到 GitHub 仓库根目录 → Actions →
+#       「构建未签名 IPA（供手机端签名工具）」→ Run workflow → 下载 Artifacts 里的 IPA
+# ============================================================
+name: 构建未签名 IPA（供手机端签名工具）
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-14
+    timeout-minutes: 30
+    steps:
+      - name: 检出工程
+        uses: actions/checkout@v4
+
+      - name: 选择 Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | head -1 || true)
+          if [ -n "$XCODE" ]; then
+            sudo xcode-select -s "$XCODE/Contents/Developer"
+          fi
+          xcode-select -p
+          xcodebuild -version
+
+      - name: 编译 arm64 应用（不签名）
+        run: |
+          set -e
+          ROOT="$GITHUB_WORKSPACE"
+          mkdir -p "$ROOT/build" "$ROOT/dist"
+          xcodebuild -project KetongVillage.xcodeproj \
+            -target KetongVillage \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$ROOT/build/dd" \
+            PRODUCT_BUNDLE_IDENTIFIER=com.ketong.village \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+          APP=$(find "$ROOT/build/dd" -type d -name "KetongVillage.app" | head -1)
+          if [ -z "$APP" ]; then echo "未找到编译产物 .app"; exit 1; fi
+          echo "APP=$APP"
+          ls -la "$APP"
+          echo "== 可执行文件架构 =="
+          file "$APP/KetongVillage"
+
+      - name: 打包成标准未签名 IPA
+        run: |
+          set -e
+          ROOT="$GITHUB_WORKSPACE"
+          APP=$(find "$ROOT/build/dd" -type d -name "KetongVillage.app" | head -1)
+          if [ -z "$APP" ]; then echo "未找到编译产物 .app"; exit 1; fi
+          rm -rf "$ROOT/build/ipa"
+          mkdir -p "$ROOT/build/ipa/Payload" "$ROOT/dist"
+          cp -R "$APP" "$ROOT/build/ipa/Payload/"
+          # 移除签名残留（若有），便于手机端重签
+          rm -rf "$ROOT/build/ipa/Payload/KetongVillage.app/_CodeSignature"
+          IPA="$ROOT/dist/科同村务_iOS_v1.0.0_未签名.ipa"
+          (cd "$ROOT/build/ipa" && zip -qry "$IPA" Payload)
+          echo "== IPA 完整性 =="
+          unzip -t "$IPA" | tail -3
+          echo "== IPA 内容 =="
+          unzip -l "$IPA" | head -20
+
+      - name: 上传未签名 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: 科同村务_iOS_v1.0.0_未签名
+          path: dist/*.ipa
+          if-no-files-found: error
