@@ -1,5 +1,10 @@
 name: probe-linux
-on:/n  workflow_dispatch:/n/njobs:/n  probe:/n    runs-on: ubuntu-latest
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
     timeout-minutes: 5
-    steps:/n      - name: hello
-        run: uname -a && echo ok
+    steps:
+      - name: hello
+        run: uname -a
