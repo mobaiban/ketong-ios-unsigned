@@ -58,7 +58,8 @@ struct WebViewContainer: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             DispatchQueue.main.async { self.parent.progress = 1.0 }
         }
-        // 支持 <input type="file"> 上传（如视频制作）；WKOpenPanelParameters 在 iOS 18.4+ SDK 可用
+        // 支持 <input type="file"> 上传（如视频制作）；仅在 iOS 18.4+ SDK（Swift 6.1+）中编译
+        #if compiler(>=6.1)
         @available(iOS 18.4, *)
         func webView(_ webView: WKWebView,
                      runOpenPanelWith parameters: WKOpenPanelParameters,
@@ -73,6 +74,7 @@ struct WebViewContainer: UIViewRepresentable {
             let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
             scene?.windows.first?.rootViewController?.present(picker, animated: true)
         }
+        #endif
     }
 
     final class FilePickerDelegate: NSObject, UIDocumentPickerDelegate {
