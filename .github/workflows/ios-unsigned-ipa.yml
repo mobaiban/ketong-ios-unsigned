@@ -40,7 +40,6 @@ jobs:
             -scheme KetongVillage \
             -configuration Release \
             -sdk iphoneos \
-            -destination 'generic/platform=iOS' \
             -derivedDataPath "$ROOT/build/dd" \
             PRODUCT_BUNDLE_IDENTIFIER=com.ketong.village \
             CODE_SIGNING_ALLOWED=NO \
