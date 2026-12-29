@@ -49,6 +49,7 @@ struct WebViewContainer: UIViewRepresentable {
     final class Coordinator: NSObject, WKUIDelegate, WKNavigationDelegate {
         weak var web: WKWebView?
         let parent: WebViewContainer
+        var pickerDelegate: FilePickerDelegate?
         init(_ parent: WebViewContainer) { self.parent = parent }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -57,27 +58,32 @@ struct WebViewContainer: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
             DispatchQueue.main.async { self.parent.progress = 1.0 }
         }
-        // 支持 <input type="file"> 上传（如视频制作）
-        @available(iOS 14.5, *)
+        // 支持 <input type="file"> 上传（如视频制作）；WKOpenPanelParameters 在 iOS 18.4+ SDK 可用
+        @available(iOS 18.4, *)
         func webView(_ webView: WKWebView,
                      runOpenPanelWith parameters: WKOpenPanelParameters,
                      initiatedByFrame frame: WKFrameInfo,
                      completionHandler: @escaping ([URL]?) -> Void) {
             let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
             picker.allowsMultipleSelection = parameters.allowsMultipleSelection
-            picker.delegate = FilePickerDelegate(handler: completionHandler)
-            UIApplication.shared.windows.first?.rootViewController?.present(picker, animated: true)
+            let dlg = FilePickerDelegate(handler: completionHandler)
+            pickerDelegate = dlg
+            dlg.onDone = { [weak self] in self?.pickerDelegate = nil }
+            picker.delegate = dlg
+            let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene
+            scene?.windows.first?.rootViewController?.present(picker, animated: true)
         }
     }
 
     final class FilePickerDelegate: NSObject, UIDocumentPickerDelegate {
         let handler: ([URL]?) -> Void
+        var onDone: (() -> Void)?
         init(handler: @escaping ([URL]?) -> Void) { self.handler = handler }
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-            handler(urls)
+            handler(urls); onDone?()
         }
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-            handler(nil)
+            handler(nil); onDone?()
         }
     }
 }
